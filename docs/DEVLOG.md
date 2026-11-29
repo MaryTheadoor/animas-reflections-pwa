@@ -2991,3 +2991,19 @@ garment too. Verified live in the customizer's computed style: `mix-blend-mode: 
 Limit worth knowing: multiply removes *white*. Artwork whose background is grey or a solid colour
 will still show a patch, and on a dark garment the artwork itself darkens. For those, the fix is a
 transparent PNG, not CSS.
+
+### Adding the same thing twice made two rows
+
+Spotted while regression-testing checkout: my test cart held two identical snapback lines. `ADD_ITEM`
+always appended, so adding the same configured item twice produced duplicate rows instead of a
+quantity — which reads like a bug to a customer and makes the cart harder to scan.
+
+`sameConfiguredItem` (in `src/lib/cart-lines.ts`, so it is testable without dragging Firebase into
+the test) compares everything that affects price or production: product, variant, colour, artwork,
+text, view, chosen add-ons and typed modifier values — empty inputs ignored. A match increments the
+existing line.
+
+Six tests. Verified live: adding the same mug twice now leaves one line at quantity 2.
+
+The same pass re-confirmed checkout itself is healthy after today's edits — card iframe attached,
+9 form fields, a three-line cart priced at $90 + $7.50 shipping = $97.50.

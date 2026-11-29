@@ -14,6 +14,7 @@ import type { CartItem, CartAddon, AddonType, AddonPriceType } from "@/types";
 import { resolveAddonPrice } from "@/types";
 import { useSiteConfig } from "@/hooks/useSiteConfig";
 import { readStoredCart, writeStoredCart } from "@/lib/cart-storage";
+import { sameConfiguredItem } from "@/lib/cart-lines";
 
 interface CartState {
   items: CartItem[];
@@ -39,10 +40,21 @@ function clampQuantity(quantity: number): number {
   return Math.min(MAX_LINE_QUANTITY, Math.max(1, rounded));
 }
 
-function cartReducer(state: CartState, action: CartAction): CartState {
+
+export function cartReducer(state: CartState, action: CartAction): CartState {
   switch (action.type) {
-    case "ADD_ITEM":
-      return { ...state, items: [...state.items, action.item] };
+    case "ADD_ITEM": {
+      const match = state.items.find((existing) => sameConfiguredItem(existing, action.item));
+      if (!match) return { ...state, items: [...state.items, action.item] };
+      return {
+        ...state,
+        items: state.items.map((existing) =>
+          existing === match
+            ? { ...existing, quantity: clampQuantity(existing.quantity + action.item.quantity) }
+            : existing,
+        ),
+      };
+    }
     case "REMOVE_ITEM":
       return {
         ...state,
