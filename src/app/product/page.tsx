@@ -415,7 +415,7 @@ function ProductContent() {
                   src={chosenDesignImage}
                   alt=""
                   aria-hidden="true"
-                  className="absolute pointer-events-none object-contain drop-shadow"
+                  className="absolute pointer-events-none object-contain mix-blend-multiply"
                   style={{
                     left: `${printZoneForView.x_percent}%`,
                     top: `${printZoneForView.y_percent}%`,

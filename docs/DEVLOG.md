@@ -2971,3 +2971,23 @@ instead of silence.
 
 Deployed (`functions:createSquareOrderAndPay`, one analyzer timeout retry — Known Issue #62).
 Verified reachable after deploy: empty-order probe still returns JSON `400 INVALID_ARGUMENT`.
+
+### The design was showing as a grey box on the mug
+
+Cindy sent a photo of the customizer: a mug with the chosen design sitting on a visible light-grey
+rectangle, like a sticker pasted on.
+
+The customizer already blended the artwork with `mix-blend-multiply`, so white should have vanished.
+Three things kept the box visible:
+
+- `opacity-90` let 10% of the white background back through as grey.
+- `ring-1 ring-white/60 ring-offset-1` drew a white halo around the artwork's box.
+- The product page's design overlay had **no** blend mode at all.
+
+Fixed: full-strength multiply, no ring/offset, and the product-page overlay now multiplies onto the
+garment too. Verified live in the customizer's computed style: `mix-blend-mode: multiply`,
+`opacity: 1`, no box-shadow, border or outline.
+
+Limit worth knowing: multiply removes *white*. Artwork whose background is grey or a solid colour
+will still show a patch, and on a dark garment the artwork itself darkens. For those, the fix is a
+transparent PNG, not CSS.

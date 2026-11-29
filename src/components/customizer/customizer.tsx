@@ -355,13 +355,13 @@ export default function Customizer({
             onPointerUp={handlePointerUp}
           >
             {/* Design content */}
-            <div className="relative w-full h-full overflow-hidden rounded-sm ring-1 ring-white/60 ring-offset-1">
+            <div className="relative w-full h-full overflow-hidden">
               {designUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={designUrl}
                   alt="Custom design"
-                  className="w-full h-full object-contain mix-blend-multiply opacity-90 pointer-events-none"
+                  className="w-full h-full object-contain mix-blend-multiply pointer-events-none"
                   draggable={false}
                 />
               )}
