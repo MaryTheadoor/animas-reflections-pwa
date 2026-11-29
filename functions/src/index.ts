@@ -443,6 +443,73 @@ export const createSquareOrderAndPay = onCall(
       // is already the full amount — adding shipping again would double-bill.
       const chargeCents = squareOrderCents;
 
+      // ── Record the order BEFORE the charge ──────────────────────
+      // The mirror used to run only after payment, inside a try/catch that logged and
+      // swallowed. A failure there took the customer's money and left the shop with no
+      // record of what to make, with the only trace a log line nobody reads. A PENDING
+      // record written first means the worst case is an order that says "awaiting
+      // payment" — recoverable — instead of silence.
+      const customerEmail = data.customer?.email?.trim() || "";
+      const customerName = data.customer
+        ? [data.customer.firstName, data.customer.lastName].filter(Boolean).join(" ").trim()
+        : "";
+      const orderItems: Record<string, unknown>[] = totals.lines.flatMap((line) => {
+        const base: Record<string, unknown> = {
+          name: line.name,
+          quantity: line.quantity,
+          price: line.baseCents / 100,
+          ...(line.designUrl ? { designUrl: line.designUrl } : {}),
+          ...(line.note ? { note: line.note } : {}),
+        };
+        const addons = line.addons.map((a) => ({
+          name: `Add-on: ${a.label}`,
+          quantity: line.quantity,
+          price: a.perUnitCents / 100,
+        }));
+        return [base, ...addons];
+      });
+      const orderDocId = "order_" + (order.id as string);
+      let preRecorded = false;
+      try {
+        await db
+          .collection("orders")
+          .doc(orderDocId)
+          .set(
+            {
+              squareOrderId: order.id as string,
+              customerEmail,
+              customerEmailLower: customerEmail.toLowerCase(),
+              customerName,
+              status: "AWAITING_PAYMENT",
+              items: orderItems,
+              shipping: data.customer?.address?.addressLine1
+                ? {
+                    name: customerName,
+                    line1: data.customer.address.addressLine1,
+                    line2: data.customer.address.addressLine2,
+                    city: data.customer.address.locality,
+                    state: data.customer.address.administrativeDistrictLevel1,
+                    zip: data.customer.address.postalCode,
+                  }
+                : null,
+              totals: {
+                subtotal: totals.subtotalCents / 100,
+                shipping: totals.shippingCents / 100,
+                tax: taxCents / 100,
+                grandTotal: chargeCents / 100,
+              },
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            },
+            { merge: true },
+          );
+        preRecorded = true;
+      } catch (preErr) {
+        // Deliberately not fatal: refusing a sale on a Firestore blip would cost a real
+        // order. The post-payment write below targets the same document and can retry it.
+        logger.error("Could not pre-record order before charging", preErr);
+      }
+
       const paymentResponse = await client.payments.create({
         sourceId: data.sourceId,
         // Ask Square to email the receipt. It only sends when receipts are
@@ -568,7 +635,14 @@ export const createSquareOrderAndPay = onCall(
         mirrored = true;
         logger.info("Order mirrored to Firestore", { orderDocId });
       } catch (mirrorErr) {
-        logger.error("Failed to mirror order to Firestore", mirrorErr);
+        logger.error("Failed to mirror order to Firestore", {
+          orderDocId,
+          preRecorded,
+          recovery: preRecorded
+            ? "a PENDING order record exists for this squareOrderId"
+            : "NO order record exists - recover from the Square dashboard",
+          error: mirrorErr instanceof Error ? mirrorErr.message : String(mirrorErr),
+        });
       }
 
       return {
@@ -576,7 +650,10 @@ export const createSquareOrderAndPay = onCall(
         orderId: order.id,
         paymentId: payment?.id,
         paymentStatus: payment?.status,
+        // false means the full PAID record did not land. The PENDING record written
+        // before the charge is still there, so the order can be recovered by hand.
         mirrored,
+        preRecorded,
       };
     } catch (err) {
       if (err instanceof HttpsError) throw err;

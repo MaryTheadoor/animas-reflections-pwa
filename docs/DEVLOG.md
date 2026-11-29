@@ -2942,3 +2942,32 @@ mockup at 307 px inside the 672 px hero.
 The colour half of her complaint could not be reproduced: her six colours have six **distinct**
 photos and the picker swaps them. She was almost certainly on a cached bundle, which is why the reply
 told her to hard-refresh.
+
+### An order is now recorded before the money moves
+
+Cindy reported a payment that went through, and `Admin -> Orders` still shows one row: the $0.00
+test order from 18 July. Whether or not that turns out to be a mirror failure, the code permitted a
+worse outcome than necessary:
+
+```js
+} catch (mirrorErr) {
+  logger.error("Failed to mirror order to Firestore", mirrorErr);
+}
+return { success: true, ..., mirrored };   // customer told it worked; shop has nothing
+```
+
+Money moved, the record did not, and the only trace was a log line — which `firebase functions:log`
+could not even read ("Failed to retrieve log entries from Google Cloud").
+
+`createSquareOrderAndPay` now writes `orders/order_<squareOrderId>` **before** calling
+`payments.create`, with `status: "AWAITING_PAYMENT"` and the full line items. The post-payment write
+updates the same document to PAID. The pre-write is deliberately non-fatal — refusing a sale on a
+Firestore blip would cost a real order — but its outcome is now reported: the callable returns
+`preRecorded` alongside `mirrored`, and the failure log names the recovery path ("a PENDING order
+record exists" vs "NO order record exists - recover from the Square dashboard").
+
+So the worst case is now an order that says *awaiting payment*, which someone can find and resolve,
+instead of silence.
+
+Deployed (`functions:createSquareOrderAndPay`, one analyzer timeout retry — Known Issue #62).
+Verified reachable after deploy: empty-order probe still returns JSON `400 INVALID_ARGUMENT`.
