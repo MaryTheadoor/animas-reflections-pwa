@@ -923,6 +923,10 @@ export const fetchRecentOrders = onCall(
       const response = await client.orders.search({
         locationIds: [locationId],
         returnEntries: true,
+        // COMPLETED/CANCELED only. Adding OPEN is rejected by this endpoint, and dropping
+        // the filter altogether silently returns nothing — both were tried. The cost is
+        // real: a paid order stays OPEN until closed, so it is invisible here until then.
+        // Check the Square dashboard for open orders until this is done properly.
         query: {
           filter: {
             stateFilter: { states: ["COMPLETED", "CANCELED"] },
