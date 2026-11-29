@@ -58,6 +58,8 @@ interface SaleTax {
   name: string;
   appliesTo: { appliesTo: string };
 }
+/** The taxes this shop charges, lower-cased. */
+const SALE_TAX_NAMES = ["colorado"];
 let cachedSaleTaxes: SaleTax[] | null = null;
 async function enabledSaleTaxes(): Promise<SaleTax[]> {
   if (cachedSaleTaxes) return cachedSaleTaxes;
@@ -77,6 +79,13 @@ async function enabledSaleTaxes(): Promise<SaleTax[]> {
   };
   const taxes: SaleTax[] = (body.objects ?? [])
     .filter((o) => o.tax_data && o.tax_data.enabled !== false)
+    // Only the taxes this shop actually charges. The catalog also holds a La Plata
+    // County rate that must NOT be applied here: with it attached, Square's own totals
+    // stop reconciling ($29.10 against $20.00 + $1.60 + $7.50, while total_tax_money
+    // reports both rates). With Colorado alone the arithmetic is exact — $20.00 at 8.4%
+    // is $1.68, total $29.18, pre-tax $27.50 — which is what makes the total check below
+    // meaningful rather than a guess.
+    .filter((o) => SALE_TAX_NAMES.includes(String(o.tax_data?.name ?? '').trim().toLowerCase()))
     .map((o) => ({
       uid: o.id,
       catalogObjectId: o.id,
@@ -438,10 +447,10 @@ export const createSquareOrderAndPay = onCall(
 
       // Sales tax. Never let an order go through without it if the catalog has taxes
       // enabled; log loudly rather than under-collecting silently.
-      // OFF until the total-verification maths is reconciled with tax (Known Issue #68).
-      // Attaching taxes changes Square's pre-tax total, which the check below then rejects,
-      // and a rejected order is a broken checkout — worse than the tax it was meant to add.
-      const ATTACH_SALES_TAX = false;
+      // Tax on, but only the rates this shop charges — see SALE_TAX_NAMES. Adding the
+      // county rate made Square's own totals contradict each other; Colorado alone
+      // reconciles to the cent.
+      const ATTACH_SALES_TAX = true;
       try {
         const taxes = ATTACH_SALES_TAX ? await enabledSaleTaxes() : [];
         if (taxes.length > 0) {
