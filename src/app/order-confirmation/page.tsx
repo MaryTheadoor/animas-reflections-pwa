@@ -17,6 +17,17 @@ function ConfirmationContent() {
   // surface a warning instead of a silently missing order history.
   const mirrorFailed = searchParams.get("mirrored") === "0";
 
+  // The address the customer actually typed, remembered at redirect time. Shown back so a
+  // password manager quietly filling the field is noticed now rather than after a missing
+  // receipt. Absent when storage is blocked, so the line simply does not render.
+  const receiptEmail = (() => {
+    try {
+      return sessionStorage.getItem("animas-last-order-email") || "";
+    } catch {
+      return "";
+    }
+  })();
+
   return (
     <PageLayout>
       <main className="flex-1 max-w-2xl mx-auto w-full px-4 sm:px-6 pt-12 sm:pt-20 pb-16 text-center">
@@ -38,6 +49,12 @@ function ConfirmationContent() {
               the email address you gave us. If a Square receipt is enabled for our shop,
               it arrives separately from Square.
             </p>
+            {receiptEmail && (
+              <p className="text-sm text-foreground/80 mb-8 max-w-md mx-auto">
+                Your receipt is being sent to <strong>{receiptEmail}</strong>. If that address
+                is wrong, tell us the order reference below and we will send it again.
+              </p>
+            )}
           </>
         ) : (
           <>

@@ -272,10 +272,19 @@ export default function CheckoutPage() {
     if (result && !redirected.current) {
       redirected.current = true;
       clearCart();
+      // Remember which address the customer actually gave us so the confirmation can
+      // show it back. A password manager silently filling this field is otherwise
+      // invisible — the difference between "the receipt never came" and "it went to an
+      // address you didn't type".
+      try {
+        sessionStorage.setItem("animas-last-order-email", (customer.email ?? "").trim());
+      } catch {
+        // storage blocked: the confirmation just omits the line
+      }
       const mirrorParam = result.mirrored === false ? "&mirrored=0" : "";
       router.replace(`/order-confirmation?orderId=${encodeURIComponent(result.orderId)}&status=${encodeURIComponent(result.paymentStatus)}${mirrorParam}`);
     }
-  }, [result, clearCart, router]);
+  }, [result, clearCart, router, customer.email]);
 
   if (cart.items.length === 0 && !result) {
     return (
