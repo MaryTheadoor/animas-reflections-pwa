@@ -41,6 +41,54 @@ async function getSquareClient(): Promise<import("square").SquareClient> {
   });
 }
 
+/**
+ * The sales taxes an API-created order must carry.
+ *
+ * Square Online's checkout inherits the location's taxes. An order created through the
+ * Orders API does not, and does not apply them automatically either — which is how a real
+ * order completed on this site with tax: 0 while the old storefront charged 13.3%
+ * (Colorado 8.4 + La Plata County 4.9). Attaching the enabled catalog taxes explicitly is
+ * the only way the customer is charged the tax the shop owes.
+ *
+ * Cached per instance: the catalog changes rarely and this runs on the checkout path.
+ */
+interface SaleTax {
+  uid: string;
+  catalogObjectId: string;
+  name: string;
+  percentage: string;
+  appliesTo: { appliesTo: string };
+}
+let cachedSaleTaxes: SaleTax[] | null = null;
+async function enabledSaleTaxes(): Promise<SaleTax[]> {
+  if (cachedSaleTaxes) return cachedSaleTaxes;
+  const base =
+    squareEnvironment.value().trim().toLowerCase() === "production"
+      ? "https://connect.squareup.com"
+      : "https://connect.squareupsandbox.com";
+  const res = await fetch(base + "/v2/catalog/list?types=TAX", {
+    headers: {
+      Authorization: "Bearer " + squareAccessToken.value(),
+      "Square-Version": "2024-12-18",
+    },
+  });
+  if (!res.ok) throw new Error("tax catalog returned " + res.status);
+  const body = (await res.json()) as {
+    objects?: { id: string; tax_data?: { name?: string; percentage?: string; enabled?: boolean } }[];
+  };
+  const taxes: SaleTax[] = (body.objects ?? [])
+    .filter((o) => o.tax_data && o.tax_data.enabled !== false)
+    .map((o) => ({
+      uid: o.id,
+      catalogObjectId: o.id,
+      name: String(o.tax_data?.name ?? "Tax"),
+      percentage: String(o.tax_data?.percentage ?? "0"),
+      appliesTo: { appliesTo: "ALL" },
+    }));
+  cachedSaleTaxes = taxes;
+  return taxes;
+}
+
 // ─── Admin Authorization ──────────────────────────────────────────
 // The client-side RequireAdmin gate only hides UI. Every admin Cloud Function
 // MUST call requireAdmin() — otherwise any signed-in user (or anonymous caller)
@@ -385,6 +433,19 @@ export const createSquareOrderAndPay = onCall(
             },
           }];
         }
+      }
+
+      // Sales tax. Never let an order go through without it if the catalog has taxes
+      // enabled; log loudly rather than under-collecting silently.
+      try {
+        const taxes = await enabledSaleTaxes();
+        if (taxes.length > 0) {
+          orderData.taxes = taxes;
+        } else {
+          logger.error("No enabled taxes in the catalog — this order will collect none");
+        }
+      } catch (taxErr) {
+        logger.error("Could not read sales taxes — this order will collect none", taxErr);
       }
 
       const orderResponse = await client.orders.create({
