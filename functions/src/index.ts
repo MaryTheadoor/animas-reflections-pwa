@@ -56,7 +56,6 @@ interface SaleTax {
   uid: string;
   catalogObjectId: string;
   name: string;
-  percentage: string;
   appliesTo: { appliesTo: string };
 }
 let cachedSaleTaxes: SaleTax[] | null = null;
@@ -82,7 +81,9 @@ async function enabledSaleTaxes(): Promise<SaleTax[]> {
       uid: o.id,
       catalogObjectId: o.id,
       name: String(o.tax_data?.name ?? "Tax"),
-      percentage: String(o.tax_data?.percentage ?? "0"),
+      // No `percentage`: Square rejects a tax that sets both catalog_object_id and
+      // percentage ("Do not provide a value for percentage if you provide a value for
+      // catalog_object_id"). The catalog object already carries the rate.
       appliesTo: { appliesTo: "ALL" },
     }));
   cachedSaleTaxes = taxes;
@@ -437,8 +438,12 @@ export const createSquareOrderAndPay = onCall(
 
       // Sales tax. Never let an order go through without it if the catalog has taxes
       // enabled; log loudly rather than under-collecting silently.
+      // OFF until the total-verification maths is reconciled with tax (Known Issue #68).
+      // Attaching taxes changes Square's pre-tax total, which the check below then rejects,
+      // and a rejected order is a broken checkout — worse than the tax it was meant to add.
+      const ATTACH_SALES_TAX = false;
       try {
-        const taxes = await enabledSaleTaxes();
+        const taxes = ATTACH_SALES_TAX ? await enabledSaleTaxes() : [];
         if (taxes.length > 0) {
           orderData.taxes = taxes;
         } else {
