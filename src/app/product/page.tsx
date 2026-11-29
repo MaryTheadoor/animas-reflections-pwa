@@ -325,6 +325,25 @@ function ProductContent() {
     modifierImage ?? colorImage ?? product?.mockupImages?.front ?? getProductImageUrl(product);
   const galleryImages = (product?.images ?? []).filter(Boolean);
   const galleryImage = galleryIndex !== null ? galleryImages[galleryIndex] : undefined;
+  /**
+   * The design the customer has chosen, shown on the garment.
+   *
+   * Choosing a design only ever set `design_url` on the cart line — nothing changed on the
+   * page, so an operator (and a customer) had no way to see that the choice had registered.
+   * An explicit design pick wins; otherwise a selected modifier that maps to a design is used.
+   */
+  const chosenDesignImage =
+    selectedDesign?.image_url ??
+    selectedModifiers
+      .map((m) => modifierThumbnail(m, designIndex, product?.mockupImagesByModifier))
+      .find((url) => Boolean(url));
+  const printZoneForView =
+    product?.printZones?.front ?? {
+      x_percent: 30,
+      y_percent: 22,
+      width_percent: 40,
+      height_percent: 48,
+    };
   // Gated by modifiers (Phase 3) or productAddons so the Name/Number field only
   // shows when a personalization/text input is enabled per product (undefined = site defaults).
   // A text modifier rendered inside its own group already has that input, so the
@@ -389,6 +408,21 @@ function ProductContent() {
                 <Image src={(galleryImage || imageUrl)!} alt={product.name} fill className="object-contain p-4" sizes="(max-width:768px) 100vw, 50vw" />
               ) : (
                 <PlaceholderImage />
+              )}
+              {/* The chosen design, drawn where it will print */}
+              {chosenDesignImage && (
+                <img
+                  src={chosenDesignImage}
+                  alt=""
+                  aria-hidden="true"
+                  className="absolute pointer-events-none object-contain drop-shadow"
+                  style={{
+                    left: `${printZoneForView.x_percent}%`,
+                    top: `${printZoneForView.y_percent}%`,
+                    width: `${printZoneForView.width_percent}%`,
+                    height: `${printZoneForView.height_percent}%`,
+                  }}
+                />
               )}
               {/* Text overlay — the selected text modifier, or the Name/Number field */}
               {personalizationText && (

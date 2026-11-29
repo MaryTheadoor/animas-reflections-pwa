@@ -2927,3 +2927,18 @@ thumbnail strip now sits under the hero and swaps it; `galleryIndex` resets per 
 Verified live on `Coffee Cup 15 oz`: six colour swatches (Black, Blue, Burgundy, Green, Purple,
 Red), seven gallery thumbnails, and picking Green swaps the hero to that colour's photo.
 Gate: **466 tests / 30 suites**, 28-page build, SEO gate OK.
+
+### The chosen design now appears on the garment
+
+Cindy, after her test purchase: *"It didn't change the coffee cup image or ADD the design I chose as
+a mock-up."* The second half was true and is fixed: choosing a design only ever wrote `design_url`
+to the cart line, so the page never changed. An explicit design pick — or a selected modifier that
+maps to a design — is now drawn into the hero at the product's front print zone, so the choice is
+visible before Add to Cart.
+
+Verified live on `Coffee Cup 15 oz`: picking "Shrooming Stranger" puts the design over the green
+mockup at 307 px inside the 672 px hero.
+
+The colour half of her complaint could not be reproduced: her six colours have six **distinct**
+photos and the picker swaps them. She was almost certainly on a cached bundle, which is why the reply
+told her to hard-refresh.
