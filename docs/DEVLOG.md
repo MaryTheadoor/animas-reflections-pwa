@@ -2903,3 +2903,27 @@ duplication is on the product page. It is imported data (Square carried both a c
 colour swatch list), and which one to keep is a per-product merchandising decision, not something
 code should guess: hiding the swatch row whenever real variants exist would also hide it on a
 product whose variants are *sizes*.
+
+### Client bug report: "I added the colours and I don't see it on the site"
+
+Cindy's words: *"I went into Product images and I added the coffee cup colors. They only have a front
+view so that's all I added. Then I added that from the drop-down menu in products coffee cup but I
+don't see it when you view site."* Two independent defects, both live, both hers to trip over:
+
+**1. Colour photos with no colours.** Her save left `mockupImagesByColor` holding six colours
+(Black, Blue, Burgundy, Green, Purple, Red) while `colors` was empty. The product page only renders
+the colour row when `colors.length > 0`, so the picker never appeared and the photos were
+unreachable. `applySetPatch` filled the colour map and never said which colours it had, so neither
+"apply a saved blank" nor the CSV import added them to the product.
+
+Fixed in three places: `applySetPatch` now returns `appliedColors`; the editor and the CSV import
+merge those into `colors`; and the product page unions `colors` with the keys of
+`mockupImagesByColor`, so existing products already in this state heal without a data edit.
+
+**2. No gallery at all.** The product page rendered exactly one image — the colour/mockup front.
+`product.images` was never shown anywhere, so her six uploaded photos had nowhere to appear. A
+thumbnail strip now sits under the hero and swaps it; `galleryIndex` resets per product.
+
+Verified live on `Coffee Cup 15 oz`: six colour swatches (Black, Blue, Burgundy, Green, Purple,
+Red), seven gallery thumbnails, and picking Green swaps the hero to that colour's photo.
+Gate: **466 tests / 30 suites**, 28-page build, SEO gate OK.

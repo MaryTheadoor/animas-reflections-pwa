@@ -165,6 +165,11 @@ export interface ApplySetResult {
   mockupImages?: MockupImages;
   mockupImagesByColor?: ColorMockupImages;
   mockupImagesByModifier?: ModifierMockupImages;
+  /**
+   * Colours the set supplies photos for. The caller MUST merge these into the product's
+   * `colors`, or the storefront stores the photos under colour names it never offers.
+   */
+  appliedColors: string[];
   /** Views this set filled. */
   appliedViews: ProductPhotoView[];
   /** Views it could not fill, so the operator is not left guessing. */
@@ -212,7 +217,11 @@ export function applySetPatch(set: BlankPhotoSet): ApplySetResult {
   const covered = new Set<ProductPhotoView>([...appliedViews, ...colorViews]);
   const missing = PRODUCT_PHOTO_VIEWS.filter((view) => !covered.has(view));
 
-  const result: ApplySetResult = { appliedViews, missingViews: missing };
+  const result: ApplySetResult = {
+    appliedColors: Object.keys(mockupImagesByColor),
+    appliedViews,
+    missingViews: missing,
+  };
   if (appliedViews.length > 0) result.mockupImages = mockupImages;
   if (Object.keys(mockupImagesByColor).length > 0) result.mockupImagesByColor = mockupImagesByColor;
   if (Object.keys(mockupImagesByModifier).length > 0) result.mockupImagesByModifier = mockupImagesByModifier;

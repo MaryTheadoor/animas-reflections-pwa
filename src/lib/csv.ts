@@ -422,6 +422,13 @@ function applyBlank(product: ManagedProduct, set: BlankPhotoSet): void {
       merged[colour] = { ...(merged[colour] ?? {}), ...views };
     }
     product.mockupImagesByColor = merged;
+    // Same rule as the editor: a colour with a photo must also be a colour the product
+    // offers, or the storefront never renders the picker for it.
+    const colours = product.colors ?? [];
+    const extra = patch.appliedColors.filter(
+      (c) => !colours.some((existing) => existing.toLowerCase() === c.toLowerCase()),
+    );
+    if (extra.length > 0) product.colors = [...colours, ...extra];
   }
 }
 

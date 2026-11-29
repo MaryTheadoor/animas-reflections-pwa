@@ -289,3 +289,20 @@ describe("modifier backgrounds", () => {
     expect(applySetPatch(set).appliedViews).toEqual([]);
   });
 });
+
+describe("applying a blank reports its colours", () => {
+  it("names the colours the set supplies photos for", () => {
+    const sets = blankPhotoSets([
+      photo({ id: "cf", view: "front", color: "Black" }),
+      photo({ id: "cb", view: "front", color: "Red" }),
+      photo({ id: "g", view: "front" }),
+    ]);
+    const patch = applySetPatch(sets[0]);
+    expect(patch.appliedColors.sort()).toEqual(["Black", "Red"]);
+  });
+
+  it("reports no colours for a set that has none", () => {
+    const sets = blankPhotoSets([photo({ id: "g", view: "front" })]);
+    expect(applySetPatch(sets[0]).appliedColors).toEqual([]);
+  });
+});

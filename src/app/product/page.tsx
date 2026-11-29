@@ -106,6 +106,13 @@ function ProductContent() {
   const [customText, setCustomText] = useState("");
   const [descExpanded, setDescExpanded] = useState(false);
   const [selectedColor, setSelectedColor] = useState<string>();
+  /**
+   * Which gallery photo the customer is looking at, or null for the default view.
+   *
+   * The page had no gallery at all: a product could hold six photos and the storefront
+   * showed one, so an operator who uploaded images saw nothing change on the live site.
+   */
+  const [galleryIndex, setGalleryIndex] = useState<number | null>(null);
   const [selectedDesign, setSelectedDesign] = useState<DesignAsset | null>(null);
   // Modifier choices (sizes, colours, add-ons) for products whose variants are
   // placeholders — see usesModifierGroups below.
@@ -128,6 +135,7 @@ function ProductContent() {
     setCustomText("");
     setSelectedModifierIds([]);
     setModifierInputs({});
+    setGalleryIndex(null);
   }, [productId]);
 
   // Per-product head metadata. The static export has ONE /product/ document, so
@@ -171,7 +179,18 @@ function ProductContent() {
   }, [product]);
 
   const variants = product?.variants ?? [];
-  const colors = product?.colors ?? [];
+  /**
+   * Colours offered to the customer.
+   *
+   * `colors` is the curated list, but a colour can also exist only as a per-colour
+   * mockup — which is exactly what the admin's "apply a saved blank" produces when the
+   * blank has colour views. That left the colour photos stored under names the storefront
+   * never offered, so a product with six colour photos showed no colour choice at all.
+   * Union the two so a colour the shop has a photo for is always selectable.
+   */
+  const colors = product
+    ? [...new Set([...(product.colors ?? []), ...Object.keys(product.mockupImagesByColor ?? {})])]
+    : [];
   const variant = variants[selectedVariant] ?? variants[0];
   // Only a variant with a real price is sellable: checkout REJECTS a variant
   // whose catalog price is 0 or blank ("has no price configured"), so the
@@ -304,6 +323,8 @@ function ProductContent() {
     .find((url) => Boolean(url));
   const imageUrl =
     modifierImage ?? colorImage ?? product?.mockupImages?.front ?? getProductImageUrl(product);
+  const galleryImages = (product?.images ?? []).filter(Boolean);
+  const galleryImage = galleryIndex !== null ? galleryImages[galleryIndex] : undefined;
   // Gated by modifiers (Phase 3) or productAddons so the Name/Number field only
   // shows when a personalization/text input is enabled per product (undefined = site defaults).
   // A text modifier rendered inside its own group already has that input, so the
@@ -362,16 +383,41 @@ function ProductContent() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-10">
           {/* Mockup / Image */}
-          <div className="relative aspect-square bg-warm-sand rounded-2xl overflow-hidden shadow-card">
-            {imageUrl ? (
-              <Image src={imageUrl} alt={product.name} fill className="object-contain p-4" sizes="(max-width:768px) 100vw, 50vw" />
-            ) : (
-              <PlaceholderImage />
-            )}
-            {/* Text overlay — the selected text modifier, or the Name/Number field */}
-            {personalizationText && (
-              <div className="absolute top-[30%] left-1/2 -translate-x-1/2 text-xl font-bold text-foreground pointer-events-none">
-                {personalizationText}
+          <div>
+            <div className="relative aspect-square bg-warm-sand rounded-2xl overflow-hidden shadow-card">
+              {galleryImage || imageUrl ? (
+                <Image src={(galleryImage || imageUrl)!} alt={product.name} fill className="object-contain p-4" sizes="(max-width:768px) 100vw, 50vw" />
+              ) : (
+                <PlaceholderImage />
+              )}
+              {/* Text overlay — the selected text modifier, or the Name/Number field */}
+              {personalizationText && (
+                <div className="absolute top-[30%] left-1/2 -translate-x-1/2 text-xl font-bold text-foreground pointer-events-none">
+                  {personalizationText}
+                </div>
+              )}
+            </div>
+            {/* Gallery — the product's own photos. Without this a product could hold six
+                images and the storefront still showed only the single mockup. */}
+            {(product.images ?? []).filter(Boolean).length > 1 && (
+              <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+                {(product.images ?? []).filter(Boolean).map((url, i) => {
+                  const active = galleryIndex === i;
+                  return (
+                    <button
+                      key={`${url}-${i}`}
+                      type="button"
+                      onClick={() => setGalleryIndex(active ? null : i)}
+                      aria-pressed={active}
+                      aria-label={`View photo ${i + 1} of ${(product.images ?? []).filter(Boolean).length}`}
+                      className={`relative w-16 h-16 shrink-0 rounded-lg overflow-hidden border-2 transition-colors ${
+                        active ? "border-gold" : "border-warm-sand hover:border-primary/30"
+                      }`}
+                    >
+                      <Image src={url} alt="" aria-hidden="true" fill className="object-cover" sizes="64px" />
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>

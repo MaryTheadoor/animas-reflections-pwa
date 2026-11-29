@@ -482,6 +482,14 @@ export default function ProductManager({ categories }: Props) {
         merged[color] = { ...(merged[color] ?? {}), ...views };
       }
       updateField("mockupImagesByColor", merged);
+      // A colour the blank has a photo for must also be a colour the product offers,
+      // or the storefront never shows the picker and the photos are unreachable.
+      const missingColors = patch.appliedColors.filter(
+        (c) => !(form.colors ?? []).some((existing) => existing.toLowerCase() === c.toLowerCase()),
+      );
+      if (missingColors.length > 0) {
+        updateField("colors", [...(form.colors ?? []), ...missingColors]);
+      }
     }
     if (patch.mockupImagesByModifier) {
       const merged = { ...(form.mockupImagesByModifier ?? {}) };
