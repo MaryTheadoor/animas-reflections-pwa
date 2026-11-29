@@ -725,6 +725,9 @@ export const createSquareOrderAndPay = onCall(
         orderId: order.id,
         paymentId: payment?.id,
         paymentStatus: payment?.status,
+        // What was actually charged, so the confirmation can state it rather than
+        // leaving the customer to work it out from their statement.
+        chargedCents: chargeCents,
         // false means the full PAID record did not land. The PENDING record written
         // before the charge is still there, so the order can be recovered by hand.
         mirrored,

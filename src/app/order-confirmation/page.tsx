@@ -20,6 +20,17 @@ function ConfirmationContent() {
   // The address the customer actually typed, remembered at redirect time. Shown back so a
   // password manager quietly filling the field is noticed now rather than after a missing
   // receipt. Absent when storage is blocked, so the line simply does not render.
+  // What Square actually charged, remembered at redirect time. Without it the page
+  // confirmed the order without ever stating the amount the customer paid.
+  const chargedCents = (() => {
+    try {
+      const raw = sessionStorage.getItem("animas-last-order-charged");
+      const n = raw ? Number(raw) : NaN;
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    } catch {
+      return 0;
+    }
+  })();
   const receiptEmail = (() => {
     try {
       return sessionStorage.getItem("animas-last-order-email") || "";
@@ -49,6 +60,14 @@ function ConfirmationContent() {
               the email address you gave us. If a Square receipt is enabled for our shop,
               it arrives separately from Square.
             </p>
+            {chargedCents > 0 && (
+              <p className="text-lg font-semibold text-gold-deep mb-6">
+                Charged {"$"}{(chargedCents / 100).toFixed(2)}
+                <span className="block text-xs font-normal text-foreground/70 mt-1">
+                  Including sales tax
+                </span>
+              </p>
+            )}
             {receiptEmail && (
               <p className="text-sm text-foreground/80 mb-8 max-w-md mx-auto">
                 Your receipt is being sent to <strong>{receiptEmail}</strong>. If that address

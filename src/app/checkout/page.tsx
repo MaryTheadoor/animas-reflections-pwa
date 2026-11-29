@@ -81,7 +81,7 @@ export default function CheckoutPage() {
   const [customer, setCustomer] = useState<Record<string, string>>({});
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ orderId: string; paymentId: string; paymentStatus: string; mirrored?: boolean } | null>(null);
+  const [result, setResult] = useState<{ orderId: string; paymentId: string; paymentStatus: string; mirrored?: boolean; chargedCents?: number } | null>(null);
   const [cardReady, setCardReady] = useState(false);
   const squareCardRef = useRef<unknown>(null);
   // Held for the lifetime of a single purchase intent. Retrying after an ambiguous
@@ -252,7 +252,7 @@ export default function CheckoutPage() {
         customer: buildCustomerPayload(),
       });
 
-      const data = orderResult.data as { success: boolean; orderId: string; paymentId: string; paymentStatus: string; mirrored?: boolean };
+      const data = orderResult.data as { success: boolean; orderId: string; paymentId: string; paymentStatus: string; mirrored?: boolean; chargedCents?: number };
       if (data.success) {
         idempotencyRef.current = null; // purchase complete — next purchase gets a fresh key
         setResult(data);
@@ -278,6 +278,11 @@ export default function CheckoutPage() {
       // address you didn't type".
       try {
         sessionStorage.setItem("animas-last-order-email", (customer.email ?? "").trim());
+        // What Square actually charged, so the confirmation can state the amount
+        // instead of leaving the customer to reconcile it from a statement.
+        if (typeof result.chargedCents === "number") {
+          sessionStorage.setItem("animas-last-order-charged", String(result.chargedCents));
+        }
       } catch {
         // storage blocked: the confirmation just omits the line
       }
