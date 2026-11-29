@@ -750,7 +750,18 @@ export const createSquareOrderAndPay = onCall(
 
 export const health = onRequest(
   { cors: true, region: "us-central1" },
-  (_req, res) => {
+  async (_req, res) => {
+    // Which sales taxes the checkout will actually attach. These are public rates, and
+    // this is the fact that failed silently once: a catalog read that came back empty
+    // meant orders charged no tax at all, with nothing visible anywhere. Reporting it
+    // here makes that readable in one request instead of a payment.
+    let salesTaxes: string[] = [];
+    let salesTaxError = "";
+    try {
+      salesTaxes = (await enabledSaleTaxes()).map((t) => t.name);
+    } catch (err) {
+      salesTaxError = err instanceof Error ? err.message : "unknown";
+    }
     res.json({
       status: "ok",
       timestamp: Date.now(),
@@ -759,6 +770,9 @@ export const health = onRequest(
       // one fact worth confirming before trusting any Square data (sandbox items, prices
       // and modifier lists are a different universe from production).
       squareEnvironment: squareEnvironment.value(),
+      // Empty here means every order will collect no tax — treat it as a fault, not a state.
+      salesTaxes,
+      ...(salesTaxError ? { salesTaxError } : {}),
     });
   }
 );
