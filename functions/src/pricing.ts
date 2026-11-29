@@ -10,6 +10,13 @@
  * Square API amounts are converted to BigInt at the call boundary in index.ts.
  */
 
+/** Dropdown/default variant names that describe nothing to a customer. */
+const PLACEHOLDER_VARIANT_NAMES = new Set(["regular", "price", "one size", "default", ""]);
+
+function isPlaceholderVariantName(name: string | null | undefined): boolean {
+  return PLACEHOLDER_VARIANT_NAMES.has((name ?? "").trim().toLowerCase().replace(/\s+/g, " "));
+}
+
 export type AddonPriceType = "fixed" | "percentage";
 
 export interface PricingModifierDef {
@@ -282,7 +289,13 @@ export function deriveOrder(
     const line: ResolvedLine = {
       productId: product.id,
       variantId: variant.id,
-      name: `${product.name} — ${variant.name ?? "Default"}`,
+      // What the customer sees on the receipt and the order. A placeholder variant
+      // name ("Price", "Regular", "One Size") describes nothing, so the product name
+      // stands alone rather than reading "Coffee Cup 15 oz — Price". The client already
+      // strips these; the server re-derives the name, so it must strip them too.
+      name: isPlaceholderVariantName(variant.name)
+        ? product.name
+        : `${product.name} — ${variant.name}`,
       quantity,
       baseCents,
       catalogPath: !!variant.squareVariationId,
