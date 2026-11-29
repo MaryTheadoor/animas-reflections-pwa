@@ -402,7 +402,7 @@ export default function CheckoutPage() {
           disabled={processing || !cardReady || !customerValid || siteConfigLoading}
           className="w-full py-3 rounded-2xl bg-gold text-on-gold font-semibold hover:bg-gold-light transition-colors btn-tactile btn-gold-tactile disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {processing ? "Processing..." : `Pay $${total.toFixed(2)}`}
+          {processing ? "Processing..." : `Pay $${total.toFixed(2)} plus tax`}
         </button>
         {!customerValid && <p className="text-xs text-foreground/80 text-center mt-2">Fill in all required fields (*) to continue</p>}
         <p className="text-xs text-foreground/80 text-center mt-3">
