@@ -60,9 +60,18 @@ interface SaleTax {
 }
 /** The taxes this shop charges, lower-cased. */
 const SALE_TAX_NAMES = ["colorado"];
+/**
+ * Short-lived cache. A long-lived one wedges a deleted tax: after the shop removed La Plata
+ * County, a warm instance would keep attaching an id Square no longer knows, and Square
+ * rejects the whole order — a checkout outage caused by a cache.
+ */
 let cachedSaleTaxes: SaleTax[] | null = null;
+let cachedSaleTaxesAt = 0;
+const SALE_TAX_TTL_MS = 60_000;
 async function enabledSaleTaxes(): Promise<SaleTax[]> {
-  if (cachedSaleTaxes) return cachedSaleTaxes;
+  if (cachedSaleTaxes && Date.now() - cachedSaleTaxesAt < SALE_TAX_TTL_MS) {
+    return cachedSaleTaxes;
+  }
   const base =
     squareEnvironment.value().trim().toLowerCase() === "production"
       ? "https://connect.squareup.com"
@@ -96,6 +105,7 @@ async function enabledSaleTaxes(): Promise<SaleTax[]> {
       appliesTo: { appliesTo: "ALL" },
     }));
   cachedSaleTaxes = taxes;
+  cachedSaleTaxesAt = Date.now();
   return taxes;
 }
 
@@ -560,11 +570,12 @@ export const createSquareOrderAndPay = onCall(
               shipping: data.customer?.address?.addressLine1
                 ? {
                     name: customerName,
-                    line1: data.customer.address.addressLine1,
-                    line2: data.customer.address.addressLine2,
-                    city: data.customer.address.locality,
-                    state: data.customer.address.administrativeDistrictLevel1,
-                    zip: data.customer.address.postalCode,
+                    line1: data.customer.address.addressLine1 ?? "",
+                    // Firestore rejects `undefined`; an empty second line is normal.
+                    line2: data.customer.address.addressLine2 ?? "",
+                    city: data.customer.address.locality ?? "",
+                    state: data.customer.address.administrativeDistrictLevel1 ?? "",
+                    zip: data.customer.address.postalCode ?? "",
                   }
                 : null,
               totals: {
@@ -689,11 +700,11 @@ export const createSquareOrderAndPay = onCall(
           items: orderItems,
           shipping: data.customer?.address?.addressLine1 ? {
             name: customerName,
-            line1: data.customer.address.addressLine1,
-            line2: data.customer.address.addressLine2,
-            city: data.customer.address.locality,
-            state: data.customer.address.administrativeDistrictLevel1,
-            zip: data.customer.address.postalCode,
+            line1: data.customer.address.addressLine1 ?? "",
+            line2: data.customer.address.addressLine2 ?? "",
+            city: data.customer.address.locality ?? "",
+            state: data.customer.address.administrativeDistrictLevel1 ?? "",
+            zip: data.customer.address.postalCode ?? "",
           } : null,
           totals: {
             subtotal: totals.subtotalCents / 100,
