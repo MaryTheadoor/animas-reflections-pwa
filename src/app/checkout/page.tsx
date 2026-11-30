@@ -205,7 +205,9 @@ export default function CheckoutPage() {
         quantity: item.quantity,
         designUrl: item.design_url,
         note: [
-          item.design_url ? `Design: ${item.design_url}` : "",
+          // The design NAME leads. Square clips the line note, and a storage URL at the
+          // front pushed the design, colour and placement off the end of it.
+          item.design_name ? `Design: ${item.design_name}` : "",
           item.design_text ? `Text: ${item.design_text}` : "",
           item.selected_color ? `Color: ${item.selected_color}` : "",
           item.selectedOptions?.length
@@ -215,6 +217,7 @@ export default function CheckoutPage() {
             ? `Modifier Inputs: ${item.modifierInputs.map((m) => `${m.modifierName}: ${m.value ?? ""}`).join(", ")}`
             : "",
           `View: ${item.selected_view}`,
+          item.design_url ? `Design file: ${item.design_url}` : "",
           (item.design_x != null) ? `Pos: ${item.design_x.toFixed(0)}%,${item.design_y?.toFixed(0)}%` : "",
           (item.design_scale != null) ? `Scale: ${item.design_scale.toFixed(2)}` : "",
           (item.design_rotation != null) ? `Rot: ${item.design_rotation}\u00B0` : "",

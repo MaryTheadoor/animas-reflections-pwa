@@ -441,6 +441,8 @@ export interface CartItem {
   /** Selected garment color (for color-variant mockups and order fulfillment) */
   selected_color?: string;
   design_url?: string;
+  /** Human name of the chosen design, so the order note reads the design, not a URL. */
+  design_name?: string;
   design_text?: string;
   /** Customizer design position/scale/rotation — preserved for order fulfillment */
   design_x?: number;

@@ -155,6 +155,8 @@ function CustomizerContent() {
   const [selectedColor, setSelectedColor] = useState<string>();
   const [activeView, setActiveView] = useState("front");
   const [designUrl, setDesignUrl] = useState<string>();
+  /** Human name of the chosen design, carried to the order note. */
+  const [designName, setDesignName] = useState<string>();
   const [designText, setDesignText] = useState<string>();
   const [textColor, setTextColor] = useState("#111827");
   const [textFont, setTextFont] = useState("var(--font-display)");
@@ -274,6 +276,8 @@ function CustomizerContent() {
   };
 
   const handleSelectDesign = (asset: DesignAsset) => {
+
+    setDesignName(asset.description?.trim() || asset.name);
     setDesignUrl(asset.image_url);
     setLibraryOpen(false);
   };
@@ -391,6 +395,7 @@ function CustomizerContent() {
       selected_view: activeView as "front" | "back" | "sleeve" | "sideL" | "sideR",
       selected_color: selectedColor,
       design_url: designUrl,
+      design_name: designName,
       design_text: designText,
       design_x: designState.xPercent,
       design_y: designState.yPercent,

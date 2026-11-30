@@ -833,6 +833,7 @@ function ProductContent() {
                     design_text: personalizationText || undefined,
                     selected_color: effectiveColor,
                     design_url: selectedDesign?.image_url || undefined,
+                    design_name: selectedDesign ? designAssetLabel(selectedDesign) : undefined,
                     shipping_rate: product.shippingRate,
                     addons,
                     selectedOptions,
