@@ -922,17 +922,16 @@ export const fetchRecentOrders = onCall(
 
       const response = await client.orders.search({
         locationIds: [locationId],
-        returnEntries: true,
-        // COMPLETED/CANCELED only. Adding OPEN is rejected by this endpoint, and dropping
-        // the filter altogether silently returns nothing — both were tried. The cost is
-        // real: a paid order stays OPEN until closed, so it is invisible here until then.
-        // Check the Square dashboard for open orders until this is done properly.
+        // No state filter, and NO `returnEntries`.
+        //
+        // `returnEntries: true` made this search return zero orders — silently, with no
+        // error — which is why the Orders tab showed no Square data for weeks. Removing it
+        // returns everything, including OPEN orders, which matters because a paid order
+        // stays OPEN until it is closed and was otherwise invisible. Sorted by creation
+        // because an open order has no closed_at.
         query: {
-          filter: {
-            stateFilter: { states: ["COMPLETED", "CANCELED"] },
-          },
           sort: {
-            sortField: "CLOSED_AT",
+            sortField: "CREATED_AT",
             sortOrder: "DESC",
           },
         },
