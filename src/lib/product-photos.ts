@@ -289,6 +289,110 @@ const VIEW_PATTERNS: readonly [ProductPhotoView, RegExp][] = [
   ["front", /(?:^|[^a-z])(?:front|main)(?![a-z])/],
 ];
 
+/**
+ * Colour words worth guessing from a filename, longest first so 'heather grey'
+ * is not swallowed by 'grey'.
+ */
+const COLOR_WORDS = [
+  'heather grey',
+  'heather gray',
+  'ash grey',
+  'sport grey',
+  'light grey',
+  'dark grey',
+  'royal blue',
+  'navy blue',
+  'sky blue',
+  'pastel blue',
+  'light blue',
+  'dark blue',
+  'carolina blue',
+  'forest green',
+  'olive green',
+  'kelly green',
+  'lime green',
+  'mint green',
+  'hot pink',
+  'charcoal',
+  'graphite',
+  'burgundy',
+  'maroon',
+  'crimson',
+  'mustard',
+  'white',
+  'black',
+  'navy',
+  'grey',
+  'gray',
+  'silver',
+  'red',
+  'pink',
+  'blush',
+  'orange',
+  'rust',
+  'coral',
+  'peach',
+  'yellow',
+  'gold',
+  'sand',
+  'green',
+  'sage',
+  'olive',
+  'teal',
+  'turquoise',
+  'aqua',
+  'blue',
+  'denim',
+  'cobalt',
+  'indigo',
+  'periwinkle',
+  'purple',
+  'plum',
+  'lavender',
+  'violet',
+  'lilac',
+  'brown',
+  'tan',
+  'khaki',
+  'camel',
+  'chocolate',
+];
+
+/**
+ * Guess which colour a photo shows, from its filename.
+ *
+ * The view is already inferred this way; Cindy asked for colour to work the same, because
+ * naming a dozen files hoodie-black-front.jpg / hoodie-red-front.jpg and then setting each
+ * colour by hand is the slow part of building a blank.
+ *
+ * The shop's own colour list is tried first, so the answer matches the colours a product
+ * actually offers instead of inventing a near-synonym. Then the built-in list. Then nothing —
+ * a wrong colour is worse than an empty one, since an empty one is visible.
+ */
+export function inferColorFromFilename(
+  filename: string,
+  knownColors: readonly string[] = [],
+): string | undefined {
+  const stem = String(filename ?? '')
+    .toLowerCase()
+    .replace(/\.[a-z0-9]{1,5}$/, '')
+    .replace(/[_+]+/g, '-');
+  if (!stem) return undefined;
+
+  // Padded so a match has to be a whole token: 'red' must not match 'redwood'.
+  const padded = `-${stem}-`;
+  const has = (label: string) => padded.includes(`-${label.toLowerCase().trim().replace(/\s+/g, '-')}-`);
+
+  for (const colour of knownColors) {
+    if (colour && has(colour)) return colour;
+  }
+  const words = [...COLOR_WORDS].sort((a, b) => b.length - a.length);
+  for (const word of words) {
+    if (has(word)) return word.replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+  return undefined;
+}
+
 export function inferViewFromFilename(filename: string): ProductPhotoView | undefined {
   const stem = String(filename ?? "")
     .toLowerCase()

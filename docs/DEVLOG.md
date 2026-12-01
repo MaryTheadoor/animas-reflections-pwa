@@ -3007,3 +3007,22 @@ Six tests. Verified live: adding the same mug twice now leaves one line at quant
 
 The same pass re-confirmed checkout itself is healthy after today's edits — card iframe attached,
 9 form fields, a three-line cart priced at $90 + $7.50 shipping = $97.50.
+
+### Colour from the filename, like the view already was
+
+Cindy, after the mockup fix: *"Is there a way that the color would auto populated like the view does
+from the file name."* Fair — naming a dozen files `hoodie-black-front.jpg`, `hoodie-red-front.jpg`
+and then setting each colour by hand is the slow half of building a blank.
+
+`inferColorFromFilename` mirrors the view rule and is used by the same **Guess views from filenames**
+pass, which now fills both:
+
+- The shop's own colour list is tried first, so the answer matches what products actually offer
+  ("Heather Grey", not "heather gray").
+- Then a built-in list of common apparel colours, longest first so `heather grey` wins over `grey`.
+- Matching is token-bounded, so `redwood-sign.png` does not read as Red.
+- Nothing found means nothing written — a wrong colour is worse than a blank one, because a blank one
+  is visible.
+
+Six tests. Her other note — saving a print-zone preset to apply everywhere — is a separate piece of
+work and is not in this change.

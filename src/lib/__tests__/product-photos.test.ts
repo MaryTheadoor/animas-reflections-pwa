@@ -11,6 +11,7 @@ import {
   blankPhotoSets,
   coveredViews,
   filterPhotos,
+  inferColorFromFilename,
   inferViewFromFilename,
   missingViews,
   safePhotoName,
@@ -304,5 +305,31 @@ describe("applying a blank reports its colours", () => {
   it("reports no colours for a set that has none", () => {
     const sets = blankPhotoSets([photo({ id: "g", view: "front" })]);
     expect(applySetPatch(sets[0]).appliedColors).toEqual([]);
+  });
+});
+
+describe("inferColorFromFilename", () => {
+  it("reads the colour out of ordinary operator filenames", () => {
+    expect(inferColorFromFilename("hoodie-black-front.jpg")).toBe("Black");
+    expect(inferColorFromFilename("Gildan_18500_Navy_Back.png")).toBe("Navy");
+  });
+
+  it("prefers the shop's own colour wording over the built-in list", () => {
+    // The shop spells it "Heather Grey"; the file says "heather grey".
+    expect(inferColorFromFilename("hoodie-heather-grey-front.jpg", ["Heather Grey", "Charcoal"])).toBe("Heather Grey");
+  });
+
+  it("does not match a colour buried inside another word", () => {
+    expect(inferColorFromFilename("redwood-sign.png")).toBeUndefined();
+    expect(inferColorFromFilename("hoodie-front.png")).toBeUndefined();
+  });
+
+  it("prefers the longer colour when two could match", () => {
+    expect(inferColorFromFilename("tee-heather-grey-front.jpg")).toBe("Heather Grey");
+  });
+
+  it("returns nothing rather than guessing", () => {
+    expect(inferColorFromFilename("photo-1.png")).toBeUndefined();
+    expect(inferColorFromFilename("")).toBeUndefined();
   });
 });

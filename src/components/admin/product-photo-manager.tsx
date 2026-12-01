@@ -22,6 +22,7 @@ import {
   coveredViews,
   filterPhotos,
   inferViewFromFilename,
+  inferColorFromFilename,
   missingViews,
   safePhotoName,
 } from "@/lib/product-photos";
@@ -300,22 +301,31 @@ export default function ProductPhotoManager() {
   /** Fill missing views from filenames ("hoodie-front.png" -> Front). */
   const guessViews = async (blankName: string) => {
     const candidates = photos.filter(
-      (p) => ((p.name ?? "").trim() || "Untitled blank") === blankName && !p.view,
+      (p) => ((p.name ?? "").trim() || "Untitled blank") === blankName && (!p.view || !p.color),
     );
     let filled = 0;
+    let colours = 0;
     for (const photo of candidates) {
       const file = photo.image_url.split("?")[0].split("/").pop() ?? "";
-      const view = inferViewFromFilename(file);
-      if (!view) continue;
-      await setDoc(doc(db, "product_photos", photo.id), stripUndefined({ view }), { merge: true });
-      filled += 1;
+      const view = photo.view ?? inferViewFromFilename(file);
+      // Colour is guessed the same way, against the shop's own colour list so the result
+      // matches what products actually offer.
+      const colour = photo.color ?? inferColorFromFilename(file, colorOptions.map((c) => c.name));
+      if (!view && !colour) continue;
+      await setDoc(
+        doc(db, "product_photos", photo.id),
+        stripUndefined({ ...(photo.view ? {} : { view }), ...(photo.color ? {} : { color: colour }) }),
+        { merge: true },
+      );
+      if (!photo.view && view) filled += 1;
+      if (!photo.color && colour) colours += 1;
     }
     notifyProductPhotosChanged();
     await refresh();
     setStatus(
-      filled > 0
-        ? `Filled ${filled} view${filled === 1 ? "" : "s"} from filenames in “${blankName}”.`
-        : "No filename in that blank named a view — set them by hand below.",
+      filled > 0 || colours > 0
+        ? `From filenames in “${blankName}”: ${filled} view${filled === 1 ? "" : "s"}, ${colours} colour${colours === 1 ? "" : "s"} filled.`
+        : "No filename in that blank named a view or a colour — set them by hand below.",
     );
   };
 
