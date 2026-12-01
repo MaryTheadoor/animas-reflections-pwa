@@ -52,9 +52,29 @@ function chime(): void {
   }
 }
 
+/** Unacknowledged order ids, so a reload does not silently lose the badge. */
+const UNACK_KEY = "animas-unack-orders";
+
+function readUnack(): string[] {
+  try {
+    const raw = localStorage.getItem(UNACK_KEY);
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeUnack(ids: string[]): void {
+  try {
+    localStorage.setItem(UNACK_KEY, JSON.stringify(ids));
+  } catch {
+    // storage blocked: the badge simply does not survive a reload
+  }
+}
+
 export function useNewOrderAlerts() {
   const [latest, setLatest] = useState<NewOrderAlert | null>(null);
-  const [count, setCount] = useState(0);
+  const [count, setCount] = useState(() => readUnack().length);
   const seen = useRef<Set<string> | null>(null);
 
   useEffect(() => {
@@ -88,6 +108,8 @@ export function useNewOrderAlerts() {
         if (fresh.length === 0) return;
 
         setLatest(fresh[0]);
+        // Remembered, so a reload keeps the badge instead of quietly forgetting the order.
+        writeUnack([...new Set([...readUnack(), ...fresh.map((f) => f.id)])]);
         setCount((n) => n + fresh.length);
         chime();
 
@@ -112,6 +134,15 @@ export function useNewOrderAlerts() {
     return () => unsubscribe();
   }, []);
 
+  // The tab title is the only notification that reaches someone looking at another tab.
+  useEffect(() => {
+    const base = "Admin | Animas Reflections";
+    document.title = count > 0 ? `(${count}) New order — ${base}` : base;
+    return () => {
+      document.title = base;
+    };
+  }, [count]);
+
   /** Ask once, from a click — browsers ignore permission requests that are not user-initiated. */
   const enableDesktopAlerts = async (): Promise<boolean> => {
     try {
@@ -128,6 +159,7 @@ export function useNewOrderAlerts() {
     latest,
     count,
     dismiss: () => {
+      writeUnack([]);
       setLatest(null);
       setCount(0);
     },

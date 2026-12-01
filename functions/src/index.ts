@@ -873,6 +873,9 @@ export const health = onRequest(
       squareEnvironment: squareEnvironment.value(),
       // Empty here means every order will collect no tax — treat it as a fault, not a state.
       salesTaxes,
+      // Whether the shop will be emailed on a new order. False here is a fact worth surfacing:
+      // the alert exists but is inert, and nobody should assume otherwise.
+      orderAlerts: Boolean((process.env.ORDER_SMTP_USER ?? "").trim() && (process.env.ORDER_SMTP_PASS ?? "").trim()),
       ...(salesTaxError ? { salesTaxError } : {}),
     });
   }

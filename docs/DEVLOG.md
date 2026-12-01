@@ -3044,3 +3044,27 @@ public-read in the rules, which is exactly the access needed.
 
 Reports what happened either way — "Set at least one zone first", "No shop default saved yet", or how
 many views were filled. A read failure means no preset to offer, and the editor still works.
+
+### The rest of the notification surface
+
+Beyond "a good thing happened", the admin now says when something is **wrong**. Everything is
+first-party — Firestore and our own health endpoint — so nothing depends on a service that might
+change terms.
+
+| Signal | Where | Fires when |
+|---|---|---|
+| New paid order | banner, chime, desktop notification | a PAID order appears after load |
+| Unread count | **tab title** — `(1) New order — Admin …` | any unacknowledged order, survives a reload via `localStorage` |
+| Stuck payment | notice bar | an order has sat `AWAITING_PAYMENT` for over 30 minutes, i.e. recorded but never paid |
+| Email inert | notice bar | `/health` reports `orderAlerts: false` |
+
+`/health` gained `orderAlerts`: whether the sending account is configured. That turns "is the email
+working?" from an opinion into a fact readable in one request, and the notice disappears on its own
+once credentials exist.
+
+**Left out on purpose**, because a notification nobody can act on is noise:
+
+- *Low stock* — inventory is not tracked per variant in the live data, so there is nothing to compare.
+- *New customer signup* — real activity, but not something to interrupt the shop for, and it carries PII.
+- *Failed payments* — we do not record them anywhere yet, so there is nothing to alert on. Recording
+  them is the prerequisite, not the alert.

@@ -38,6 +38,7 @@ import { designMatchesCategory } from "@/lib/design-category";
 import PlaceholderImage from "@/components/ui/placeholder-image";
 import { DismissedTooltipsCount } from "@/components/ui/admin-tooltip";
 import { useNewOrderAlerts } from "@/hooks/useNewOrderAlerts";
+import NotificationCentre from "@/components/admin/notification-centre";
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: string | null }> {
   constructor(props: { children: ReactNode }) {
@@ -502,6 +503,7 @@ function DashboardContent() {
         </div>
       )}
       <main className="max-w-5xl mx-auto px-6 py-4 space-y-6">
+        <NotificationCentre />
         <DismissedTooltipsCount />
 
         {/* ── Tab Navigation ── */}
