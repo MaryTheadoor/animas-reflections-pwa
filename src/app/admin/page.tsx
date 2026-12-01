@@ -37,6 +37,7 @@ import { designAssetLabel } from "@/lib/design-assets";
 import { designMatchesCategory } from "@/lib/design-category";
 import PlaceholderImage from "@/components/ui/placeholder-image";
 import { DismissedTooltipsCount } from "@/components/ui/admin-tooltip";
+import { useNewOrderAlerts } from "@/hooks/useNewOrderAlerts";
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: string | null }> {
   constructor(props: { children: ReactNode }) {
@@ -451,6 +452,8 @@ function DashboardContent() {
     }
   };
 
+  const orderAlerts = useNewOrderAlerts();
+
   return (
     <div className="min-h-screen bg-cream">
       <header className="bg-primary text-white px-6 py-4">
@@ -460,12 +463,44 @@ function DashboardContent() {
             <div><h1 className="font-bold font-display">Admin Dashboard</h1><p className="text-xs text-white/60">{user?.email}</p></div>
           </div>
           <div className="flex items-center gap-4">
+            {orderAlerts.permission === "default" && (
+              <button
+                type="button"
+                onClick={() => void orderAlerts.enableDesktopAlerts()}
+                className="text-xs px-3 py-1.5 bg-white/10 rounded-xl hover:bg-white/20 transition-colors"
+                title="Ask the browser to show a desktop notification when an order lands"
+              >
+                Enable order alerts
+              </button>
+            )}
             <Link href="/" className="text-sm text-white/70 hover:text-white transition-colors">View Site</Link>
             <button onClick={logout} className="text-sm px-3 py-1.5 bg-white/10 rounded-xl hover:bg-white/20 transition-colors">Logout</button>
           </div>
         </div>
       </header>
 
+      {orderAlerts.latest && (
+        <div className="bg-gold/15 border-b border-gold/40 px-6 py-3">
+          <div className="max-w-5xl mx-auto flex flex-wrap items-center gap-3 text-sm">
+            <span className="font-semibold text-gold-deep">
+              {orderAlerts.count === 1
+                ? `New order - ${orderAlerts.latest.total.toFixed(2)}`
+                : `${orderAlerts.count} new orders`}
+            </span>
+            <span className="text-foreground">{orderAlerts.latest.customer}</span>
+            <button
+              type="button"
+              onClick={() => { setTab("orders"); orderAlerts.dismiss(); }}
+              className="ml-auto px-3 py-1 rounded-lg bg-primary text-white text-xs font-medium"
+            >
+              Open orders
+            </button>
+            <button type="button" onClick={orderAlerts.dismiss} className="text-xs text-foreground/70 hover:underline">
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
       <main className="max-w-5xl mx-auto px-6 py-4 space-y-6">
         <DismissedTooltipsCount />
 
