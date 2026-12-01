@@ -20,10 +20,12 @@
   "dependencies": {
     "firebase-admin": "^13",
     "firebase-functions": "^6",
+    "nodemailer": "^6.10.1",
     "square": "^42"
   },
   "devDependencies": {
     "@types/node": "^22",
+    "@types/nodemailer": "^8.0.2",
     "eslint": "^9",
     "typescript": "^5"
   }

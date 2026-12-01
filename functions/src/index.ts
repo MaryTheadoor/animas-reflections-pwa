@@ -58,6 +58,72 @@ interface SaleTax {
   name: string;
   appliesTo: { appliesTo: string };
 }
+/**
+ * Email the shop when an order is paid.
+ *
+ * Square only sends new-order notifications for its own Square Online storefront; orders
+ * created here through the Orders API never trigger one, so a paid order arrived in total
+ * silence and the shop had to go looking. This is the email that was missing.
+ *
+ * Inert without credentials: with no SMTP settings it logs and returns, so the checkout is
+ * unaffected until the sending account exists. Any failure is logged and swallowed — a mail
+ * problem must never cost a sale that has already been taken.
+ */
+interface OrderAlert {
+  orderId: string;
+  paymentId: string;
+  customerName: string;
+  customerEmail: string;
+  items: { name: string; quantity: number; price: number }[];
+  subtotal: number;
+  shipping: number;
+  tax: number;
+  total: number;
+}
+
+function orderAlertText(a: OrderAlert): string {
+  const money = (n: number) => `${n.toFixed(2)}`;
+  const lines = a.items.map((i) => `  ${i.quantity} x ${i.name}  ${money(i.price * i.quantity)}`);
+  return [
+    `New paid order: ${money(a.total)}`,
+    "",
+    ...lines,
+    "",
+    `Subtotal  ${money(a.subtotal)}`,
+    `Shipping  ${money(a.shipping)}`,
+    `Tax       ${money(a.tax)}`,
+    `Total     ${money(a.total)}`,
+    "",
+    `Customer: ${a.customerName || "(no name)"} <${a.customerEmail || "(no email)"}>`,
+    `Order:    ${a.orderId}`,
+    `Payment:  ${a.paymentId}`,
+    "",
+    "The design and address are in Admin -> Orders:",
+    "https://animas-reflections-pwa.web.app/admin/",
+  ].join("\n");
+}
+
+async function sendOrderAlert(a: OrderAlert): Promise<boolean> {
+  const user = (process.env.ORDER_SMTP_USER ?? "").trim();
+  const pass = (process.env.ORDER_SMTP_PASS ?? "").trim();
+  const to = (process.env.ORDER_ALERT_TO ?? user).trim();
+  if (!user || !pass || !to) {
+    logger.info("Order alert skipped - no SMTP credentials configured", { orderId: a.orderId });
+    return false;
+  }
+  // Lazy, like the Square SDK: nodemailer must not sit on the cold-start path.
+  const nodemailer = await import("nodemailer");
+  const transport = nodemailer.createTransport({ service: "gmail", auth: { user, pass } });
+  const total = `${a.total.toFixed(2)}`;
+  await transport.sendMail({
+    from: user,
+    to,
+    subject: `New order ${total} - ${a.customerName || a.customerEmail || "customer"}`,
+    text: orderAlertText(a),
+  });
+  return true;
+}
+
 /** The taxes this shop charges, lower-cased. */
 const SALE_TAX_NAMES = ["colorado"];
 /**
@@ -720,6 +786,27 @@ export const createSquareOrderAndPay = onCall(
         await db.collection("orders").doc(orderDocId).set(firestoreOrder);
         mirrored = true;
         logger.info("Order mirrored to Firestore", { orderDocId });
+
+        // Tell the shop. Failure here is logged, never fatal - the money is already taken.
+        try {
+          await sendOrderAlert({
+            orderId: order.id as string,
+            paymentId,
+            customerName,
+            customerEmail,
+            items: orderItems.map((i) => ({
+              name: String(i.name),
+              quantity: Number(i.quantity ?? 1),
+              price: Number(i.price ?? 0),
+            })),
+            subtotal: totals.subtotalCents / 100,
+            shipping: totals.shippingCents / 100,
+            tax: taxCents / 100,
+            total: chargeCents / 100,
+          });
+        } catch (mailErr) {
+          logger.error("Order alert email failed", mailErr);
+        }
       } catch (mirrorErr) {
         logger.error("Failed to mirror order to Firestore", {
           orderDocId,
