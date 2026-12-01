@@ -3026,3 +3026,21 @@ pass, which now fills both:
 
 Six tests. Her other note — saving a print-zone preset to apply everywhere — is a separate piece of
 work and is not in this change.
+
+### Print zones: one preset instead of five per product
+
+Cindy: *"I thought i could set printable areas from this section so it saves a preset for all."* Print
+zones were per product, per view — so the same printable area was re-drawn for every product she
+built.
+
+Two buttons above the editor now:
+
+- **Save as shop default** — stores the current product's zones in `config/print_zones`.
+- **Apply shop default** — fills this product's zones from them, view by view.
+
+Stored in its own document rather than inside `config/site`: one small map, read on demand, and it
+keeps out of the payload every storefront page loads. `config/{docId}` was already admin-write /
+public-read in the rules, which is exactly the access needed.
+
+Reports what happened either way — "Set at least one zone first", "No shop default saved yet", or how
+many views were filled. A read failure means no preset to offer, and the editor still works.

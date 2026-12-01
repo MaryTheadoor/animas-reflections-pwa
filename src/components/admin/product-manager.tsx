@@ -17,6 +17,7 @@ import { httpsCallable } from "firebase/functions";
 import Image from "next/image";
 import VariantMatrixEditor from "./variant-matrix-editor";
 import ReadinessPanel from "./readiness-panel";
+import { loadPrintZoneDefaults, savePrintZoneDefaults } from "@/lib/print-zone-defaults";
 import PrintZoneEditor from "./print-zone-editor";
 import { db, storage, functions } from "@/lib/firebase";
 import { stripUndefined } from "@/lib/firestore-utils";
@@ -176,6 +177,44 @@ export default function ProductManager({ categories }: Props) {
 
   // Which view the visual print-zone editor is showing.
   const [zoneView, setZoneView] = useState<"front" | "back" | "sleeve" | "sideL" | "sideR">("front");
+  // Shop-wide print-zone preset, so the same printable area is not set again for every product.
+  const [zonePresetBusy, setZonePresetBusy] = useState<null | "save" | "apply">(null);
+  const [zonePresetNote, setZonePresetNote] = useState<string | null>(null);
+
+  const saveZonePreset = async () => {
+    const zones = form.printZones ?? {};
+    if (Object.keys(zones).length === 0) {
+      setZonePresetNote("Set at least one zone first.");
+      return;
+    }
+    setZonePresetBusy("save");
+    setZonePresetNote(null);
+    try {
+      await savePrintZoneDefaults(zones);
+      setZonePresetNote("Saved as the shop default.");
+    } catch (err) {
+      setZonePresetNote("Could not save: " + (err instanceof Error ? err.message : "unknown error"));
+    } finally {
+      setZonePresetBusy(null);
+    }
+  };
+
+  const applyZonePreset = async () => {
+    setZonePresetBusy("apply");
+    setZonePresetNote(null);
+    try {
+      const zones = await loadPrintZoneDefaults();
+      const count = Object.keys(zones).length;
+      if (count === 0) {
+        setZonePresetNote("No shop default saved yet.");
+        return;
+      }
+      updateField("printZones", { ...(form.printZones ?? {}), ...zones });
+      setZonePresetNote(`Filled ${count} view${count === 1 ? "" : "s"} from the shop default.`);
+    } finally {
+      setZonePresetBusy(null);
+    }
+  };
 
   // CSV catalog import — manual pipeline: the operator exports a data sheet from the
   // source platform, prepares it, and uploads the file here. See docs/CATALOG_IMPORT.md.
@@ -2569,6 +2608,27 @@ export default function ProductManager({ categories }: Props) {
                   </button>
                 );
               })}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 mb-3">
+              <button
+                type="button"
+                onClick={() => void saveZonePreset()}
+                disabled={zonePresetBusy !== null}
+                className="px-2.5 py-1 rounded-lg border border-primary/20 text-[11px] font-medium hover:bg-warm-sand/50 disabled:opacity-50"
+                title="Remember these zones as the shop default, so a new product can fill them in one click"
+              >
+                {zonePresetBusy === "save" ? "Saving..." : "Save as shop default"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void applyZonePreset()}
+                disabled={zonePresetBusy !== null}
+                className="px-2.5 py-1 rounded-lg border border-primary/20 text-[11px] font-medium hover:bg-warm-sand/50 disabled:opacity-50"
+                title="Fill this product’s zones from the shop default"
+              >
+                {zonePresetBusy === "apply" ? "Applying..." : "Apply shop default"}
+              </button>
+              {zonePresetNote && <span className="text-[11px] text-foreground/70">{zonePresetNote}</span>}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <PrintZoneEditor
